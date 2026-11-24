@@ -6,6 +6,12 @@ const app = express();
 const ip = '127.0.0.1'
 const port = 3000;
 
+// Models
+
+
+let tasks = []
+
+
 // // // Helpers
 
 const STATUS_VALIDOS = ['a fazer', 'em andamento', 'concluída'];
@@ -29,6 +35,18 @@ function isDataValida(str) {
   );
 }
 
+function procura_task_id(id){
+  let id_existe = false;
+  for(const [index, task] of tasks.entries()){
+    if (task.id === id){
+      id_existe = true;
+      return { index, id_existe };
+    }
+  }
+  index = null;
+  return { index, id_existe };
+}
+
 function verifyTaskUpload(body) {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) {
     return { valido: false, erros: ['O body deve ser um objeto JSON.'] };
@@ -48,7 +66,6 @@ function verifyTaskUpload(body) {
 
   // 2. Campos não estão no padrão da requisição
   let campos_requisicao = Object.keys(body);
-  console.log(campos_requisicao)
   for (let campo_atual of campos_requisicao){
     if (!CAMPOS_OBRIGATORIOS.includes(campo_atual)){
       //TODO: Ajustar erro que na resposta fica /id o valor do campo atual.
@@ -82,8 +99,36 @@ app.post('/tasks', (req, res) => {
   if (!valido) {
     return res.status(400).json({ erros });
   }
-  res.status(201).send(`task ${req.body.Name}`);
+
+  const nova_task = {
+    "id": randomUUID(),
+    "Name": req.body.Name,
+    "Description": req.body.Description,
+    "Status": req.body.Status, 
+    "Dead_line": req.body.Dead_line,
+    "createdAt": new Date().toISOString()
+  };
+
+  tasks.push(nova_task);
+
+  return res.status(201).send(`task ${nova_task.Name} criada.`);
 })
+
+app.get('/tasks', (req, res) => {
+  if(tasks.length === 0){
+    return res.status(400).json("Não existe nenhuma task cadastrada.");
+  }
+  res.status(200).json(tasks);
+})
+
+app.get('/tasks/:id', (req, res) => {
+  const { index, id_existe } = procura_task_id(req.params.id)
+  if(!id_existe){
+    return res.status(400).json("Não existe nenhuma task cadastrada.");
+  }
+  return res.status(200).json(tasks[index]);
+})
+
 
 
 app.listen(port, ip, () => {
