@@ -124,9 +124,18 @@ app.get('/tasks', (req, res) => {
 app.get('/tasks/:id', (req, res) => {
   const { index, id_existe } = procura_task_id(req.params.id)
   if(!id_existe){
-    return res.status(400).json("Não existe nenhuma task cadastrada.");
+    return res.status(400).json("Não existe nenhuma task com esse id");
   }
   return res.status(200).json(tasks[index]);
+})
+
+app.delete('/tasks/:id', (req, res) => {
+  const { index, id_existe } = procura_task_id(req.params.id)
+  if(!id_existe){
+    return res.status(400).json("Não existe nenhuma task com esse id");
+  }
+  tasks.splice(index, 1)
+  return res.status(200).json(tasks);
 })
 
 
