@@ -138,6 +138,31 @@ app.delete('/tasks/:id', (req, res) => {
   return res.status(200).json(tasks);
 })
 
+app.put('/tasks/:id', (req, res) => {
+  const { index, id_existe } = procura_task_id(req.params.id)
+  if(!id_existe){
+    return res.status(400).json("Não existe nenhuma task com esse id");
+  }
+  const { valido, erros } = verifyTaskUpload(req.body);
+
+  if (!valido) {
+    return res.status(400).json({ erros });
+  }
+
+  const task_alterada = {
+    "id": randomUUID(),
+    "Name": req.body.Name,
+    "Description": req.body.Description,
+    "Status": req.body.Status, 
+    "Dead_line": req.body.Dead_line,
+    "createdAt": new Date().toISOString()
+  };
+
+  tasks[index] = task_alterada;
+  res.status(200).json(tasks);
+
+})
+
 
 
 app.listen(port, ip, () => {
