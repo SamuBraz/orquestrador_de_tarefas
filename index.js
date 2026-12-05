@@ -50,17 +50,6 @@ function isDataValida(str) {
   );
 }
 
-function procura_task_id(id){
-  let id_existe = false;
-  for(const [index, task] of tasks.entries()){
-    if (task.id === id){
-      id_existe = true;
-      return { index, id_existe };
-    }
-  }
-  index = null;
-  return { index, id_existe };
-}
 
 function verifyTaskUpload(body) {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) {
@@ -141,28 +130,48 @@ app.post('/tasks', async (req, res) => {
   return res.status(201).send(`task ${nova_task.Name} criada.`);
 })
 
-app.get('/tasks', (req, res) => {
-  if(tasks.length === 0){
-    return res.status(400).json("Não existe nenhuma task cadastrada.");
+app.get('/tasks', async (req, res) => {
+  try{
+   const result = await client.query('SELECT * FROM tarefa');
+
+    if (result['rowCount'] === 0){
+      return res.status(400).json("Não existe nenhuma task ");
+    }
+
+   return res.status(200).json(result['rows']);
+  } catch (e){
+    res.status(500).json(`Erro ao consultar tasks ${e}`)
+  }finally {
+    client.release(); // se esquecer, o pool "vaza" e a aplicação trava
   }
-  res.status(200).json(tasks);
 })
 
-app.get('/tasks/:id', (req, res) => {
-  const { index, id_existe } = procura_task_id(req.params.id)
-  if(!id_existe){
-    return res.status(400).json("Não existe nenhuma task com esse id");
+app.get('/tasks/:id', async (req, res) => { 
+  try{
+    const result = await client.query(`SELECT * FROM tarefa WHERE id = ${req.params.id}`);
+    if (result['rowCount'] === 0){
+      return res.status(400).json("Não existe nenhuma task com esse id.");
+    }
+    return res.status(200).json(result['rows']);
+  } catch (e){
+    res.status(500).json(`Erro ao consultar tasks ${e}`)
+  }finally {
+    client.release(); // se esquecer, o pool "vaza" e a aplicação trava
   }
-  return res.status(200).json(tasks[index]);
 })
 
-app.delete('/tasks/:id', (req, res) => {
-  const { index, id_existe } = procura_task_id(req.params.id)
-  if(!id_existe){
-    return res.status(400).json("Não existe nenhuma task com esse id");
+app.delete('/tasks/:id', async (req, res) => {
+  try{
+    const result = await client.query(`DELETE FROM tarefa WHERE id = ${req.params.id}`);
+    if (result['rowCount'] === 0){
+      return res.status(400).json("Não existe nenhuma task com esse id.");
+    }
+    return res.status(200).json(result['rows']);
+  } catch (e){
+    res.status(500).json(`Erro ao consultar tasks ${e}`)
+  }finally {
+    client.release(); // se esquecer, o pool "vaza" e a aplicação trava
   }
-  tasks.splice(index, 1)
-  return res.status(200).json(tasks);
 })
 
 app.put('/tasks/:id', async (req, res) => {
@@ -193,5 +202,5 @@ app.put('/tasks/:id', async (req, res) => {
 
 
 app.listen(port, ip, () => {
-  console.log(`Servidor rodando em http://localhost:${port}`);
+  console.log(`Servidor rodando em http://${ip}:${port}`);
 });
