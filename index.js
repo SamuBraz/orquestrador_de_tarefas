@@ -104,30 +104,18 @@ app.post('/tasks', async (req, res) => {
     return res.status(400).json({ erros });
   }
 
-  const nova_task = {
-    "id": randomUUID(),
-    "Name": req.body.Name,
-    "Description": req.body.Description,
-    "Status": req.body.Status, 
-    "Dead_line": req.body.Dead_line,
-    "createdAt": new Date().toISOString()
-  };
+  try {
+    await client.query('BEGIN');
+    await client.query(`INSERT INTO tarefa (nome, descricao, status, dead_line) VALUES ('${req.body.Name}', '${req.body.Description}', '${req.body.Status}', '${req.body.Dead_line}')`);
+    await client.query('COMMIT');
+    return res.status(201).send(`task ${req.body.Name} criada.`);
+  } catch (e) {
+    await client.query('ROLLBACK');
+    res.status(500).json(`Erro ao consultar tasks ${e}`)
+  } finally {
+    client.release(); // se esquecer, o pool "vaza" e a aplicação trava
+  }
 
-    try {
-      await client.query('BEGIN');
-      await client.query(`INSERT INTO tarefa (nome, descricao, status, dead_line) VALUES ('${req.body.Name}', '${req.body.Description}', '${req.body.Status}', '${req.body.Dead_line}')`);
-      await client.query('COMMIT');
-    } catch (e) {
-      await client.query('ROLLBACK');
-      throw e;
-    } finally {
-      client.release(); // se esquecer, o pool "vaza" e a aplicação trava
-    }
-
-
-  tasks.push(nova_task);
-
-  return res.status(201).send(`task ${nova_task.Name} criada.`);
 })
 
 app.get('/tasks', async (req, res) => {
@@ -162,12 +150,16 @@ app.get('/tasks/:id', async (req, res) => {
 
 app.delete('/tasks/:id', async (req, res) => {
   try{
-    const result = await client.query(`DELETE FROM tarefa WHERE id = ${req.params.id}`);
+    await client.query('BEGIN');
+    const result = await client.query(`SELECT 1 FROM tarefa WHERE id = ${req.params.id} LIMIT 1;`);
     if (result['rowCount'] === 0){
       return res.status(400).json("Não existe nenhuma task com esse id.");
     }
-    return res.status(200).json(result['rows']);
+    await client.query(`DELETE FROM tarefa WHERE id = ${req.params.id}`)
+    await client.query("COMMIT")
+    return res.status(200).json("Task Apagada");
   } catch (e){
+    await client.query('ROLLBACK');
     res.status(500).json(`Erro ao consultar tasks ${e}`)
   }finally {
     client.release(); // se esquecer, o pool "vaza" e a aplicação trava
@@ -175,28 +167,22 @@ app.delete('/tasks/:id', async (req, res) => {
 })
 
 app.put('/tasks/:id', async (req, res) => {
-  const { index, id_existe } = procura_task_id(req.params.id)
-  if(!id_existe){
-    return res.status(400).json("Não existe nenhuma task com esse id");
-  }
   const { valido, erros } = verifyTaskUpload(req.body);
-
   if (!valido) {
     return res.status(400).json({ erros });
   }
 
-  const task_alterada = {
-    "id": randomUUID(),
-    "Name": req.body.Name,
-    "Description": req.body.Description,
-    "Status": req.body.Status, 
-    "Dead_line": req.body.Dead_line,
-    "createdAt": new Date().toISOString()
-  };
-
-  tasks[index] = task_alterada;
-  res.status(200).json(tasks[index]);
-
+  try {
+    await client.query('BEGIN');
+    await client.query(`UPDATE tarefa SET nome = '${req.body.Name}', descricao = '${req.body.Description}', status = '${req.body.Status}', dead_line = '${req.body.Dead_line}' WHERE id = ${req.params.id};`);
+    await client.query('COMMIT');
+    return res.status(201).send(`task ${req.body.Name} criada.`);
+  } catch (e) {
+    await client.query('ROLLBACK');
+    res.status(500).json(`Erro ao consultar tasks ${e}`);
+  } finally {
+    client.release(); // se esquecer, o pool "vaza" e a aplicação trava
+  }
 })
 
 
